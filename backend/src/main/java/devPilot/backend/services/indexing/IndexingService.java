@@ -32,6 +32,9 @@ import lombok.extern.slf4j.Slf4j;
 public class IndexingService {
     private static final int VECTOR_BATCH_SIZE = 32;
     private static final int PROGRESS_EVERY_N_FILES = 5;
+    private static final long MS_PER_CHUNK = 700;
+private static final int MAX_EMBED_ATTEMPTS = 5;
+private static final long RATE_LIMIT_BACKOFF_MS = 20_000;
 
     private final RepositoryRepository repositoryRepository;
     private final UserService userService;
@@ -89,35 +92,63 @@ public class IndexingService {
         int processed = 0;
         int totalChunks = 0;
 
-        for (String path : filePaths) {
-            try {
-                String content = gitHubApiClient.getFileContent(
-                        token, repo.getOwner(), repo.getName(), path);
-                List<Document> chunks = codeChunker.chunkFile(repoId.toString(), path, content);
-                batch.addAll(chunks);
-                totalChunks += chunks.size();
-                if (batch.size() >= VECTOR_BATCH_SIZE) {
-                    vectorStore.add(batch);
-                    batch.clear();
-                }
-            } catch (Exception ex) {
-                log.warn("Skipping file {} in {}: {}", path, repo.getFullName(), ex.getMessage());
-            }
-
-            processed++;
-            if (processed % PROGRESS_EVERY_N_FILES == 0 || processed == filePaths.size()) {
-                updateProgress(repoId, filePaths.size(), processed, totalChunks, IndexStatus.INDEXING, null);
-            }
-            rateLimiter.pause();
-        }
-
-        if (!batch.isEmpty()) {
-            vectorStore.add(batch);
-        }
-
-        markReady(repoId, filePaths.size(), processed, totalChunks, repo.getFullName());
+      for (String path : filePaths) {
+    try {
+        String content = gitHubApiClient.getFileContent(
+                token, repo.getOwner(), repo.getName(), path);
+        List<Document> chunks = codeChunker.chunkFile(repoId.toString(), path, content);
+        batch.addAll(chunks);
+        totalChunks += chunks.size();
+    } catch (Exception ex) {
+        log.warn("Skipping file {} in {}: {}", path, repo.getFullName(), ex.getMessage());
     }
 
+    if (batch.size() >= VECTOR_BATCH_SIZE) {
+        addBatchThrottled(batch);
+    }
+
+    processed++;
+    if (processed % PROGRESS_EVERY_N_FILES == 0 || processed == filePaths.size()) {
+        updateProgress(repoId, filePaths.size(), processed, totalChunks, IndexStatus.INDEXING, null);
+    }
+    rateLimiter.pause();
+}
+
+addBatchThrottled(batch);
+
+markReady(repoId, filePaths.size(), processed, totalChunks, repo.getFullName());
+      }
+
+    private void addBatchThrottled(List<Document> batch) {
+        if (batch.isEmpty()) return;
+        List<Document> toSend = new ArrayList<>(batch);
+        batch.clear();
+
+        for (int attempt = 1; attempt <= MAX_EMBED_ATTEMPTS; attempt++) {
+            try {
+                vectorStore.add(toSend);
+                sleepQuietly(toSend.size() * MS_PER_CHUNK);
+                return;
+            } catch (Exception ex) {
+                String msg = String.valueOf(ex.getMessage());
+                boolean rateLimited = msg.contains("429") || msg.toLowerCase().contains("quota");
+                if (!rateLimited || attempt == MAX_EMBED_ATTEMPTS) {
+                    throw ex instanceof RuntimeException re ? re : new RuntimeException(ex);
+                }
+                log.warn("Gemini rate limit hit (attempt {}/{}), waiting before retry", attempt, MAX_EMBED_ATTEMPTS);
+                sleepQuietly(RATE_LIMIT_BACKOFF_MS * attempt);
+            }
+        }
+    }
+
+    private void sleepQuietly(long ms) {
+        try {
+            Thread.sleep(ms);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Indexing interrupted", e);
+        }
+    }
 
        @SuppressWarnings("unchecked")
     private List<String> listIndexableFiles(Map<String, Object> tree) {
