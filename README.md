@@ -17,6 +17,7 @@ Built with Java, Spring Boot, Next.js, PostgreSQL, and Google Gemini.
 
 ### Links
 - **Live App:** https://dev-pilot-mocha.vercel.app
+- **Backend API:** https://devpilot-ab6d.onrender.com
 - **Frontend:** https://github.com/PRANAYKHOJARE/devPilot/tree/main/client
 - **Backend:** https://github.com/PRANAYKHOJARE/devPilot/tree/main/backend
 
