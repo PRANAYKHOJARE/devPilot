@@ -51,22 +51,6 @@ export default function RootLayout({
             disableTransitionOnChange
           >
             {children}
-
-            {/* Developer Watermark */}
-            <footer className="mt-auto border-t border-border/50 py-5 px-4">
-              <p className="text-center text-xs text-muted-foreground">
-                Built with ❤️ by{" "}
-                <a
-                  href="https://github.com/PRANAYKHOJARE"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="font-semibold text-foreground hover:text-primary transition-colors"
-                >
-                  PRANAYKHOJARE
-                </a>
-                {" "}· © {new Date().getFullYear()} All rights reserved.
-              </p>
-            </footer>
           </ThemeProvider>
         </QueryProvider>
       </body>
