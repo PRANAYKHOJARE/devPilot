@@ -48,7 +48,7 @@ export function ChatMessages({
 
   return (
     <ScrollArea className="flex-1">
-      <div className="mx-auto flex w-full max-w-3xl flex-col gap-5 px-4 py-6">
+      <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-6 sm:px-6">
         {messages.length === 0 && !streamText && (
           <div className="rounded-2xl border border-dashed bg-muted/30 px-6 py-10 text-center">
             <p className="font-medium">Ask anything about this codebase</p>
@@ -59,7 +59,7 @@ export function ChatMessages({
           </div>
         )}
 
-        <MessageGroup>
+        <MessageGroup className="gap-6">
           {messages.map((message) => {
             const isUser = message.role === "USER";
             return (
@@ -70,7 +70,7 @@ export function ChatMessages({
                       className={cn(
                         isUser
                           ? "bg-primary text-primary-foreground"
-                          : "bg-muted"
+                          : "border bg-muted/80",
                       )}
                     >
                       {isUser ? (
@@ -81,13 +81,22 @@ export function ChatMessages({
                     </AvatarFallback>
                   </Avatar>
                 </MessageAvatar>
-                <MessageContent>
+                <MessageContent className={cn(!isUser && "min-w-0 flex-1")}>
                   <Bubble
                     variant={isUser ? "default" : "muted"}
                     align={isUser ? "end" : "start"}
-                    className={cn(!isUser && "max-w-full")}
+                    className={cn(
+                      !isUser &&
+                        "w-full max-w-full rounded-2xl border border-border/60 bg-muted/40 shadow-none",
+                    )}
                   >
-                    <BubbleContent className={cn(!isUser && "w-full max-w-full px-4 py-3")}>
+                    <BubbleContent
+                      className={cn(
+                        isUser
+                          ? "px-4 py-2.5 text-sm leading-relaxed"
+                          : "w-full max-w-full px-5 py-4 text-sm leading-relaxed",
+                      )}
+                    >
                       {isUser ? (
                         <span className="whitespace-pre-wrap">
                           {message.content}
@@ -98,8 +107,14 @@ export function ChatMessages({
                     </BubbleContent>
                   </Bubble>
                   {!isUser && message.citations?.length > 0 && (
-                    <MessageFooter>
-                      <CitationChips repo={repo} citations={message.citations} />
+                    <MessageFooter className="mt-2 flex flex-col items-start gap-1.5 px-1">
+                      <span className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
+                        Sources
+                      </span>
+                      <CitationChips
+                        repo={repo}
+                        citations={message.citations}
+                      />
                     </MessageFooter>
                   )}
                 </MessageContent>
@@ -111,16 +126,20 @@ export function ChatMessages({
             <Message align="start">
               <MessageAvatar>
                 <Avatar className="size-8">
-                  <AvatarFallback className="bg-muted">
+                  <AvatarFallback className="border bg-muted/80">
                     <Bot className="size-4" />
                   </AvatarFallback>
                 </Avatar>
               </MessageAvatar>
-              <MessageContent>
-                <Bubble variant="muted" align="start" className="max-w-full">
-                  <BubbleContent className="w-full max-w-full px-4 py-3">
+              <MessageContent className="min-w-0 flex-1">
+                <Bubble
+                  variant="muted"
+                  align="start"
+                  className="w-full max-w-full rounded-2xl border border-border/60 bg-muted/40 shadow-none"
+                >
+                  <BubbleContent className="w-full max-w-full px-5 py-4 text-sm leading-relaxed">
                     <ChatMarkdown content={streamText} isStreaming />
-                    <span className="ml-0.5 inline-block h-4 w-1.5 animate-pulse rounded-sm bg-foreground/50 align-middle" />
+                    <span className="ml-1 inline-block h-3.5 w-1.5 animate-pulse rounded-xs bg-foreground/60 align-middle" />
                   </BubbleContent>
                 </Bubble>
               </MessageContent>
